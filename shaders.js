@@ -1,4 +1,4 @@
-const vertexShader = `
+export const vertexShader = `
   varying vec2 vUv;
   
   void main() {
@@ -8,7 +8,7 @@ const vertexShader = `
   }
 `;
 
-const maskFragShader = `
+export const maskFragShader = `
   uniform float isFrame;
   void main()	{
     vec2 p = gl_FragCoord.xy;
@@ -23,7 +23,7 @@ const maskFragShader = `
   }
 `;
 
-const polaroidFragShader = `
+export const polaroidFragShader = `
   varying vec2 vUv;
   
   uniform int blurSize;
@@ -50,7 +50,7 @@ const polaroidFragShader = `
     return outColour;
   }
   
-  vec4 blur(vec2 coord, sampler2D tex, const int threshold) {
+  vec4 blur(vec2 coord, sampler2D tex, int threshold) {
     vec4 o = vec4(0, 0, 0, 1);
   
     int c = 0;
@@ -58,7 +58,7 @@ const polaroidFragShader = `
   
     for (int x = -t; x < t; x++ ) {
       for (int y = -t; y < t; y++ ) {
-        o.rgb += texture2D(tex, coord.xy + vec2( float(x)/width, float(y)/width)).rgb;
+        o.rgb += texture2D(tex, coord.xy + vec2( float(x)/width, float(y)/height)).rgb;
         c++;
       }
     }

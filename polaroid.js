@@ -1,8 +1,11 @@
+import * as THREE from 'three';
+import { vertexShader, maskFragShader, polaroidFragShader } from './shaders.js';
+
 const dist = (x1, y1, x2, y2) => {
   return Math.sqrt( (x1-x2)*(x1-x2) + (y1-y2)*(y1-y2)); 
 };
 
-class Polaroid {
+export class Polaroid {
   constructor(element) {
     this.canvasContainer = element;
     this.camera = null;
@@ -10,23 +13,41 @@ class Polaroid {
     this.height = 1;
     this.renderer = new THREE.WebGLRenderer({antialias: true});
     this.scene = new THREE.Scene();
-    this.shaderMaterial = {};
+    this.shaderMaterial = null;
+    this.maskBuffer = null;
     this.numPolaroids = 25;
+    this.threshold = 0.0;
   }
 
   changeShaderUniform(key, v) {
+    if (key === 'threshold') {
+      this.threshold = v;
+    }
+    if (!this.shaderMaterial) return;
     this.shaderMaterial.uniforms[key].value = v;
     this.renderFrame();
   }
 
   renderFrame() {
+    if (!this.camera) return;
     this.renderer.render(this.scene, this.camera);
+  }
+
+  disposeScene(scene) {
+    while (scene.children.length > 0) {
+      const child = scene.children[0];
+      scene.remove(child);
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) child.material.dispose();
+    }
   }
 
   run(texture) {
     // Clean
-    while(this.scene.children.length > 0){ 
-      this.scene.remove(this.scene.children[0]); 
+    this.disposeScene(this.scene);
+    if (this.maskBuffer) {
+      this.maskBuffer.dispose();
+      this.maskBuffer = null;
     }
   
     // Start
@@ -37,26 +58,27 @@ class Polaroid {
     this.camera.position.z = 100;
   
     this.renderer.setSize(this.width, this.height);
-    const canvasContainer = document.getElementById('canvas');
-    canvasContainer.appendChild(this.renderer.domElement);
+    if (!this.renderer.domElement.parentNode) {
+      this.canvasContainer.appendChild(this.renderer.domElement);
+    }
   
-    const maskBuffer = this.renderMaskingBuffer();
-    this.combineBuffers(maskBuffer, texture); 
+    this.maskBuffer = this.renderMaskingBuffer();
+    this.combineBuffers(this.maskBuffer, texture); 
     this.renderFrame();
   }
 
   renderMaskingBuffer() {
     const maskScene = this.seedScene();
   
-    // FIXME If just do width, height it becomes jagged ????? Filter issues?
     const textureBuffer = new THREE.WebGLRenderTarget(this.width, this.height, { 
-      minFilter: THREE.NearestMipMapNearestFilter, 
-      magFilter: THREE.LinearMipMapLinearFilter,
+      minFilter: THREE.NearestFilter, 
+      magFilter: THREE.NearestFilter,
     }); 
   
     this.renderer.setRenderTarget(textureBuffer);
     this.renderer.render(maskScene, this.camera);
     this.renderer.setRenderTarget(null);
+    this.disposeScene(maskScene);
     return textureBuffer;
   }
 
@@ -66,12 +88,12 @@ class Polaroid {
 
     this.shaderMaterial = new THREE.ShaderMaterial( {
       uniforms: { 
-        tImage: { type: 't',  value: texture },
-        tMask: { type: 't', value: maskBuffer },
-        width: { type: 'f', value: width },
-        height: { type: 'f', value: height },
-        blurSize: { type: 'i', value: 4 },
-        threshold: { type: 'f', value: 0.0 }
+        tImage: { value: texture },
+        tMask: { value: maskBuffer.texture },
+        width: { value: width },
+        height: { value: height },
+        blurSize: { value: 4 },
+        threshold: { value: this.threshold }
       },
       vertexShader: vertexShader,
       fragmentShader: polaroidFragShader,
@@ -107,18 +129,27 @@ class Polaroid {
     let F1 = { x: x1, y: y1 };
     let F2 = { x: x2, y: y2 };
   
-    geometry = new THREE.Geometry();
-    geometry.vertices.push( new THREE.Vector3( F1.x, F1.y, 2 ) );
-    geometry.vertices.push( new THREE.Vector3( F2.x, F1.y, 2 ) );
-    geometry.vertices.push( new THREE.Vector3( F2.x, F2.y, 2 ) );
-    geometry.vertices.push( new THREE.Vector3( F1.x, F2.y, 2 ) );
-    geometry.faces.push( new THREE.Face3( 0, 1, 2 ) ); // counter-clockwise winding order
-    geometry.faces.push( new THREE.Face3( 0, 2, 3 ) );
-    geometry.computeFaceNormals();
+    const positions = new Float32Array([
+      F1.x, F1.y, 2,
+      F2.x, F1.y, 2,
+      F2.x, F2.y, 2,
+      F1.x, F2.y, 2,
+    ]);
+    const uvs = new Float32Array([
+      0, 0,
+      1, 0,
+      1, 1,
+      0, 1,
+    ]);
+    geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geometry.setIndex([0, 1, 2, 0, 2, 3]); // counter-clockwise winding order
+    geometry.computeVertexNormals();
   
     let uniforms = {};
     uniforms.isFrame = {
-      type: 'f', value: isFrame
+      value: isFrame
     };
   
     material = new THREE.ShaderMaterial( {
@@ -148,7 +179,9 @@ class Polaroid {
       const rz = Math.random() * (0.75*Math.PI) - 0.75/2.0*Math.PI;
       const len = Math.random() * 75 + 0.15*this.width;
 
-      while(true) {
+      let attempts = 0;
+      while (attempts < 500) {
+        attempts++;
         px = Math.random() * width - 0.5 * width;
         py = Math.random() * height - 0.5 * height;
     

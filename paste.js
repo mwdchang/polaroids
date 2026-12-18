@@ -1,18 +1,24 @@
 // Clipboard paste helper
-const onPasteProxy = (callbackFn) => {
+export const onPasteProxy = (callbackFn) => {
   return (e) => {
-    const items = e.clipboardData.items;
-
+    const items = e.clipboardData?.items;
     if (!items || items.length <= 0) return;
-    loadImage(items[0].getAsFile(), callbackFn);
+
+    const imageItem = Array.from(items).find((item) => item.type.startsWith('image/'));
+    if (!imageItem) return;
+
+    const file = imageItem.getAsFile();
+    if (!file) return;
+    loadImage(file, callbackFn);
   };
 };
 
 
 // File input helper
-const onFileProxy = (callbackfn) => {
+export const onFileProxy = (callbackfn) => {
   return (evt) => {
-    const file = evt.target.files[0];
+    const file = evt.target.files?.[0];
+    if (!file) return;
     loadImage(file, callbackfn);
   };
 };
