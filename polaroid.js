@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { vertexShader, maskFragShader, polaroidFragShader } from './shaders.js';
+import { vertexShader, maskVertexShader, maskFragShader, polaroidFragShader } from './shaders.js';
 
 const dist = (x1, y1, x2, y2) => {
   return Math.sqrt( (x1-x2)*(x1-x2) + (y1-y2)*(y1-y2)); 
@@ -17,11 +17,14 @@ export class Polaroid {
     this.maskBuffer = null;
     this.numPolaroids = 25;
     this.threshold = 0.0;
+    this.rotateSampling = true;
   }
 
   changeShaderUniform(key, v) {
     if (key === 'threshold') {
       this.threshold = v;
+    } else if (key === 'rotateSampling') {
+      this.rotateSampling = v;
     }
     if (!this.shaderMaterial) return;
     this.shaderMaterial.uniforms[key].value = v;
@@ -73,6 +76,7 @@ export class Polaroid {
     const textureBuffer = new THREE.WebGLRenderTarget(this.width, this.height, { 
       minFilter: THREE.NearestFilter, 
       magFilter: THREE.NearestFilter,
+      type: THREE.HalfFloatType,
     }); 
   
     this.renderer.setRenderTarget(textureBuffer);
@@ -93,7 +97,8 @@ export class Polaroid {
         width: { value: width },
         height: { value: height },
         blurSize: { value: 4 },
-        threshold: { value: this.threshold }
+        threshold: { value: this.threshold },
+        rotateSampling: { value: this.rotateSampling }
       },
       vertexShader: vertexShader,
       fragmentShader: polaroidFragShader,
@@ -147,14 +152,15 @@ export class Polaroid {
     geometry.setIndex([0, 1, 2, 0, 2, 3]); // counter-clockwise winding order
     geometry.computeVertexNormals();
   
-    let uniforms = {};
-    uniforms.isFrame = {
-      value: isFrame
+    let uniforms = {
+      isFrame: { value: isFrame },
+      localCenter: { value: new THREE.Vector2((x1 + x2) * 0.5, (y1 + y2) * 0.5) },
+      resolution: { value: new THREE.Vector2(this.width, this.height) },
     };
   
     material = new THREE.ShaderMaterial( {
       uniforms: uniforms,
-      vertexShader: vertexShader,
+      vertexShader: maskVertexShader,
       fragmentShader: maskFragShader,
       depthTest: false
     });

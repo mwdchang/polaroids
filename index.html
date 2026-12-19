@@ -43,7 +43,7 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px 24px;
+  gap: 12px 20px;
   padding: 12px 16px;
   margin-bottom: 20px;
   background: #ffffff;
@@ -61,8 +61,26 @@ html, body {
   white-space: nowrap;
 }
 .control-group input[type="range"] {
-  width: 170px;
+  width: 140px;
   accent-color: #24292f;
+  cursor: pointer;
+}
+.checkbox-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.checkbox-group input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #24292f;
+  cursor: pointer;
+}
+.checkbox-group label {
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 .control-value {
@@ -169,6 +187,10 @@ html, body {
       <input type="range" id="num-polaroid" value="25" min="10" max="50" step="1">
       <span class="control-value" id="num-value">25</span>
     </div>
+    <div class="checkbox-group">
+      <input type="checkbox" id="rotate-sampling" checked>
+      <label for="rotate-sampling">Rotate image</label>
+    </div>
     <div class="actions">
       <label class="button" for="file-upload">Select image</label>
       <input type="file" id="file-upload" class="file-input" accept="image/*">
@@ -190,6 +212,7 @@ const sepiaInput = document.getElementById('sepia-filter');
 const sepiaValue = document.getElementById('sepia-value');
 const numInput = document.getElementById('num-polaroid');
 const numValue = document.getElementById('num-value');
+const rotateInput = document.getElementById('rotate-sampling');
 const fileInput = document.getElementById('file-upload');
 const shuffleBtn = document.getElementById('shuffle-btn');
 
@@ -201,6 +224,7 @@ document.onpaste = onPasteProxy(changeTexture);
 fileInput.addEventListener('change', onFileProxy(changeTexture), false);
 sepiaInput.addEventListener('input', effectChanged);
 numInput.addEventListener('input', numChanged);
+rotateInput.addEventListener('change', rotateChanged);
 shuffleBtn.addEventListener('click', shuffle);
 
 function changeTexture(data) {
@@ -226,6 +250,10 @@ function numChanged() {
   if (texture && texture.image) {
     polaroid.run(texture);
   }
+}
+
+function rotateChanged() {
+  polaroid.changeShaderUniform('rotateSampling', rotateInput.checked);
 }
 
 function shuffle() {
